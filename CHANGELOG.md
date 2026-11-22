@@ -1,12 +1,12 @@
 # Changelog
 
-All notable changes to this project will be documented in this file. SQLite version bumps are not listed, every release tag names the SQLite version it ships.
+All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [v0.3.0] - 2026-11-12
+## [v3.54.1-v0.3.0] - 2026-11-12
 
 ### Security
 
@@ -36,7 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - The syft document in `/var/lib/db/sbom` that BuildKit made the SBOM attestation from is gone, BuildKit runs syft, which reads the package note and the apk package database natively
   - `syft` no longer needs the `--select-catalogers +sbom-cataloger` flag to read the custom SBOM in the syft JSON file, as its default list is now correct too
 
-## [v0.2.0] - 2026-10-30
+## [v3.54.1-v0.2.0] - 2026-10-30
 
 Older SQLite lines, prereleases and four more platforms, reproducible builds, a new release process, and databases that any uid can write.
 
@@ -102,7 +102,19 @@ Older SQLite lines, prereleases and four more platforms, reproducible builds, a 
   - Git tags and GitHub releases have a leading `v`, such as `v3.54.1-v0.2.0`, the image tags stay `3.54.1-v0.2.0`
 - Added `scripts/build.sh` to build the image locally with the image version CI builds with, for the platform of the Docker host or the platforms `PLATFORM` names
 
-## [v0.1.0] - 2026-09-23
+## [v3.54.1-v0.1.0] - 2026-10-19
+
+### Changed
+
+- SQLite from v3.54.0 to v3.54.1, see its [release notes](https://sqlite.org/releaselog/3_54_1.html)
+
+## [v3.54.0-v0.1.0] - 2026-10-10
+
+### Changed
+
+- SQLite from v3.53.4 to v3.54.0, see its [release notes](https://sqlite.org/releaselog/3_54_0.html)
+
+## [v3.53.4-v0.1.0] - 2026-09-23
 
 Initial release.
 
