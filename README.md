@@ -152,7 +152,7 @@ trivy image peakimages/sqlite:latest
 
 Every SQLite release becomes a new version of the image. A check for new SQLite versions runs twice a day.
 
-The image version follows semantic versioning independently of SQLite. Changes to the image are listed in [CHANGELOG.md](CHANGELOG.md).
+The image version follows semantic versioning independently of SQLite, a tag is `<SQLite version>-v<image version>`, such as `3.54.1-v0.3.0`. Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Trademarks
 

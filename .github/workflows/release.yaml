@@ -122,23 +122,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ matrix.release.tag }}
           IMAGE_VERSION: ${{ matrix.release.image }}
-          SQLITE_VERSION: ${{ matrix.release.version }}
-          PREVIOUS: ${{ matrix.release.previous }}
         run: |
           args=(--title "$TAG" --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/notes.md" --latest=false)
-          heading="## [v$IMAGE_VERSION]"
+          heading="## [$TAG]"
           [[ "$IMAGE_VERSION" != *-* ]] || { args+=(--prerelease); heading="## [Unreleased]"; }
-          if [ -z "$PREVIOUS" ]; then
-            awk -v heading="$heading" 'index($0, heading) == 1 { inside = 1; next } /^## / { inside = 0 } inside { sub(/^### /, "## "); print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          else
-            cat > "$RUNNER_TEMP/notes.md" <<NOTES
-          Updates SQLite to v$SQLITE_VERSION, see its [release notes](https://sqlite.org/releaselog/${SQLITE_VERSION//./_}.html).
-
-          ## Changed
-
-          - SQLite from v$PREVIOUS to v$SQLITE_VERSION
-          NOTES
-          fi
+          awk -v heading="$heading" 'index($0, heading) == 1 { inside = 1; next } /^## / { inside = 0 } inside { sub(/^### /, "## "); print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "${args[@]}"
 
   tags:

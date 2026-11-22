@@ -4,6 +4,8 @@ set -euo pipefail
 OPTION="$*"
 LINE="${1:-latest}"
 VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+'
+BODY_FILE="${BODY_FILE:-/dev/null}"
+VERSION_FILE=release.json
 WORK_DIR="$(mktemp -d)"
 
 BOLD=$'\033[1m' BLUE=$'\033[34m' GREEN=$'\033[32m' RED=$'\033[31m' RESET=$'\033[0m'
@@ -28,6 +30,8 @@ main() {
 	write_upstream_json
 	verify_amalgamation
 	update_dockerfile
+	write_notes
+	update_changelog
 }
 
 read_newest_release() {
@@ -42,7 +46,6 @@ read_newest_release() {
 }
 
 compare_with_pinned() {
-	local current_version
 	current_version="$(jq -r --arg line "$LINE" '.sqlite[$line].version // empty' src/upstream.json)"
 	if [ "$new_version" = "$current_version" ]; then
 		ok "SQLite $BOLD$current_version$RESET is pinned as $LINE and the newest release of it on sqlite.org"
@@ -98,6 +101,33 @@ update_dockerfile() {
 	sed -E "s|^ARG SQLITE_VERSION=.*|ARG SQLITE_VERSION=$new_version|" src/Dockerfile > "$WORK_DIR/Dockerfile"
 	cp "$WORK_DIR/Dockerfile" src/Dockerfile
 	ok "src/Dockerfile sets SQLITE_VERSION $BOLD$new_version$RESET"
+}
+
+write_notes() {
+	local notes="https://sqlite.org/releaselog/${new_version//./_}.html"
+	printf -- '### Changed\n\n- SQLite %sto v%s, see its [release notes](%s)\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$WORK_DIR/notes.md"
+	printf -- '## Changes\n\n- Bump SQLite version %sto v%s, see its [release notes](%s)\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$BODY_FILE"
+}
+
+update_changelog() {
+	local branch tag
+	branch="$(git branch --show-current)"
+	if [[ "$branch" =~ ^(next|release/v[0-9]+\.[0-9]+)$ ]]; then
+		info "$branch publishes prereleases only, the next one ships SQLite $new_version"
+		return
+	fi
+	tag="v$new_version-v$(jq -r .stable.image "$VERSION_FILE")"
+	awk -v heading="## [$tag] - $(date +%Y-%m-%d)" -v notes="$WORK_DIR/notes.md" '
+		/^## \[v/ && !added {
+			print heading "\n"
+			while ((getline line < notes) > 0) print line
+			print ""
+			added = 1
+		}
+		1
+	' CHANGELOG.md > "$WORK_DIR/CHANGELOG.md"
+	cp "$WORK_DIR/CHANGELOG.md" CHANGELOG.md
+	ok "CHANGELOG.md lists SQLite $new_version under $BOLD## [$tag]$RESET"
 }
 
 fetch() {

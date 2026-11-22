@@ -63,7 +63,7 @@ jobs:
       - name: Check sqlite.org and pin a new SQLite release
         env:
           LINE: ${{ matrix.line }}
-        run: scripts/check-upstream.sh "$LINE"
+        run: BODY_FILE="$RUNNER_TEMP/body.md" scripts/check-upstream.sh "$LINE"
 
       - name: Open a pull request for the new release
         env:
@@ -75,7 +75,6 @@ jobs:
           pin() { jq -r --arg line "$LINE" ".sqlite[\$line].$1"; }
           current="$(git show HEAD:src/upstream.json | pin version)"
           version="$(pin version < src/upstream.json)"
-          source_id="$(pin source_id < src/upstream.json)"
           branch="feat/sqlite-v$version"
           [ "$BASE" = main ] || branch="$branch-${BASE//\//-}"
           title="feat(release): bump SQLite version from v$current to v$version"
@@ -83,12 +82,7 @@ jobs:
             echo "a pull request from $branch is open already"
             exit 0
           fi
-          cat > "$RUNNER_TEMP/body.md" <<BODY
-          Updates SQLite to v$version, see its [release notes](https://sqlite.org/releaselog/${version//./_}.html) and its [release check-in](https://sqlite.org/src/info/${source_id##* }).
-
-          ## Changes
-
-          - Bump SQLite version from v$current to v$version
+          cat >> "$RUNNER_TEMP/body.md" <<BODY
 
           > [!IMPORTANT]
           > Squash merge this PR to keep the commit history clean.
