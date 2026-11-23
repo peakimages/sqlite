@@ -16,7 +16,7 @@ ARG BUSYBOX_VERSION=1.37.0-r31
 ARG IMAGE_VERSION
 ARG SOURCE_DATE_EPOCH
 ARG CREATED
-ARG GIT_SHA
+ARG REVISION
 
 FROM ${BASE_IMAGE} AS build
 
@@ -92,14 +92,14 @@ ARG DISTRO
 ARG SQLITE_VERSION
 ARG IMAGE_VERSION
 ARG CREATED
-ARG GIT_SHA
+ARG REVISION
 
 COPY --from=build /rootfs/ /
 
 LABEL org.opencontainers.image.title="SQLite" \
     org.opencontainers.image.description="Minimal, production-ready, hardened and secure SQLite Docker image." \
     org.opencontainers.image.version="${SQLITE_VERSION}-v${IMAGE_VERSION}" \
-    org.opencontainers.image.revision="${GIT_SHA}" \
+    org.opencontainers.image.revision="${REVISION}" \
     org.opencontainers.image.created="${CREATED}" \
     org.opencontainers.image.licenses="AGPL-3.0-or-later AND blessing" \
     org.opencontainers.image.authors="PeakImages" \

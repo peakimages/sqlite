@@ -132,7 +132,7 @@ jobs:
             IMAGE_VERSION=${{ needs.plan.outputs.image }}
             SOURCE_DATE_EPOCH=${{ steps.args.outputs.epoch }}
             CREATED=${{ steps.args.outputs.created }}
-            GIT_SHA=${{ github.sha }}
+            REVISION=${{ github.sha }}
           provenance: mode=max
           sbom: true
 
