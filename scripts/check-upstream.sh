@@ -30,18 +30,20 @@ main() {
 	write_upstream_json
 	verify_amalgamation
 	update_dockerfile
+	link_release_notes
 	write_notes
 	update_changelog
 }
 
 read_newest_release() {
-	local release year number
+	local lines year number
 	fetch "$WORK_DIR/chronology.html" https://sqlite.org/chronology.html
-	release="$(sed -nE "s|.*>([0-9]{4})-[0-9]{2}-[0-9]{2}</a></td>\$|year \1|p; s|.*data-sortkey='([0-9]+)'><a href=\"releaselog/[0-9_]+\.html\">($VERSION_PATTERN)</a>.*|version \1 \2|p" "$WORK_DIR/chronology.html" \
+	lines="$(sed -nE "s|.*>([0-9]{4})-[0-9]{2}-[0-9]{2}</a></td>\$|year \1|p; s|.*data-sortkey='([0-9]+)'><a href=\"releaselog/[0-9_]+\.html\">($VERSION_PATTERN)</a>.*|version \1 \2|p" "$WORK_DIR/chronology.html" \
 		| awk -v line="${LINE#v}." '$1 == "year" { year = $2 } $1 == "version" && (line == "latest." || index($3 ".", line) == 1) { print year, $2, $3 }' \
-		| sort -k3,3V | tail -n 1)"
-	[ -n "$release" ] || die "sqlite.org/chronology.html lists no SQLite $LINE release"
-	read -r year number new_version <<< "$release"
+		| sort -k3,3V)"
+	[ -n "$lines" ] || die "sqlite.org/chronology.html lists no SQLite $LINE release"
+	read -r year number new_version <<< "$(tail -n 1 <<< "$lines")"
+	releases="$(cut -d ' ' -f 3 <<< "$lines")"
 	url="https://sqlite.org/$year/sqlite-amalgamation-$number.zip"
 }
 
@@ -103,10 +105,23 @@ update_dockerfile() {
 	ok "src/Dockerfile sets SQLITE_VERSION $BOLD$new_version$RESET"
 }
 
+link_release_notes() {
+	local skipped release
+	skipped="$(printf '%s\n' "$releases" "$current_version" "$new_version" | sort -Vu | awk -v from="$current_version" -v to="$new_version" '$0 == to { done = 1 } on && !done; $0 == from { on = NF }')"
+	if [ -z "$skipped" ]; then
+		notes="its [release notes]($(notes_url "$new_version"))"
+		return
+	fi
+	notes="the release notes of "
+	for release in $skipped; do
+		notes+="[v$release]($(notes_url "$release")), "
+	done
+	notes="${notes%, } and [v$new_version]($(notes_url "$new_version"))"
+}
+
 write_notes() {
-	local notes="https://sqlite.org/releaselog/${new_version//./_}.html"
-	printf -- '### Changed\n\n- SQLite %sto v%s, see its [release notes](%s)\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$WORK_DIR/notes.md"
-	printf -- '## Changes\n\n- Bump SQLite version %sto v%s, see its [release notes](%s)\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$BODY_FILE"
+	printf -- '### Changed\n\n- SQLite %sto v%s, see %s\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$WORK_DIR/notes.md"
+	printf -- '## Changes\n\n- Bump SQLite version %sto v%s, see %s\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$BODY_FILE"
 }
 
 update_changelog() {
@@ -129,6 +144,8 @@ update_changelog() {
 	cp "$WORK_DIR/CHANGELOG.md" CHANGELOG.md
 	ok "CHANGELOG.md lists SQLite $new_version under $BOLD## [$tag]$RESET"
 }
+
+notes_url() { echo "https://sqlite.org/releaselog/${1//./_}.html"; }
 
 fetch() {
 	curl --proto '=https' --tlsv1.2 -sSf --retry 3 -o "$1" "$2"
