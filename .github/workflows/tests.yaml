@@ -29,8 +29,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install the tools that mise.lock pins
+        uses: jdx/mise-action@v5.4.0
+        with:
+          version: 2026.12.0 # https://github.com/jdx/mise/releases/tag/v2026.12.0
+          cache: false
+
       - name: Lint the repository
-        run: scripts/lint.sh
+        run: mise run test:lint
 
       - name: Verify the action lockfile
         env:
@@ -103,5 +109,14 @@ jobs:
       - name: Load the image
         run: tar -cf - -C "$RUNNER_TEMP/image" . | docker load
 
+      - name: Install mise
+        uses: jdx/mise-action@v5.4.0
+        with:
+          version: 2026.12.0 # https://github.com/jdx/mise/releases/tag/v2026.12.0
+          install: false
+          cache: false
+
       - name: Test the image
-        run: scripts/test.sh peakimages/sqlite:test
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: false # the tests need none of the linters
+        run: mise run test peakimages/sqlite:test
