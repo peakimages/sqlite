@@ -33,7 +33,9 @@ main() {
 	heading "Linting"
 	run_build_checks
 	check src/Dockerfile hadolint "$HADOLINT" hadolint src/Dockerfile
-	check "the shell scripts" ShellCheck "$SHELLCHECK" scripts/*.sh src/*.sh src/rootfs/usr/local/bin/*.sh
+	local scripts=() script
+	while IFS= read -r script; do scripts+=("$script"); done < <(git ls-files '*.sh')
+	check "the shell scripts" ShellCheck "$SHELLCHECK" "${scripts[@]}"
 	check "the shell scripts" shfmt "$SHFMT" -d scripts src
 	check "the workflows" jactionlint "$JACTIONLINT" --strict-exit
 	check "every file" editorconfig-checker "$EDITORCONFIG_CHECKER" editorconfig-checker -exclude '^LICENSE$'
