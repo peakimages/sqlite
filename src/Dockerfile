@@ -11,7 +11,7 @@ ARG DISTRO=alpine-3.24
 # https://pkgs.alpinelinux.org/package/v3.24/community/x86_64/tini-static
 ARG TINI_VERSION=0.19.0-r3
 # https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/busybox-static
-ARG BUSYBOX_VERSION=1.37.0-r31
+ARG BUSYBOX_VERSION=1.37.0-r32
 
 # Set by the build workflow
 ARG IMAGE_VERSION
