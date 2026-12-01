@@ -104,7 +104,7 @@ check_version() {
 	else
 		[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] \
 			|| die "$VERSION_FILE sets '$version', expected major.minor.patch with an optional -alpha.N, -beta.N or -rc.N"
-		[ -z "$line" ] || [ "${version%%-*}" = "$line.0" ] || die "$VERSION_FILE sets $version, expected a prerelease of $line.0"
+		[ -z "$line" ] || ! newer "${version%%-*}" "$line.0" || die "$VERSION_FILE sets $version, expected a prerelease of $line.0"
 	fi
 	last="$(release_tags --merged HEAD | tag_versions | awk -v channel="$channel" 'channel == "preview" || !/-/' | newest)"
 	earlier="$(with_version "$version" <<< "$tags" | tail -n 1)"
@@ -113,6 +113,8 @@ check_version() {
 		info "$VERSION_FILE sets $version, $branch released $last already"
 	elif [ "$version" = 0.0.0 ]; then
 		info "$VERSION_FILE sets 0.0.0, $branch releases nothing before scripts/release.sh sets the first version"
+	elif [ -n "$line" ] && [ "${version%%-*}" != "$line.0" ]; then
+		info "$VERSION_FILE sets $version, $branch releases nothing before scripts/release.sh sets a prerelease of $line.0"
 	elif [ "$channel" = preview ] && [[ ! "$version" =~ -[a-z]+\.[1-9] ]]; then
 		info "$VERSION_FILE sets $version, $branch publishes numbered prereleases only"
 	elif [ "$channel" = preview ] && [ -n "$earlier" ]; then
