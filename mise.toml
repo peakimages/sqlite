@@ -17,8 +17,8 @@ hadolint = "2.15.1"
 jactionlint = "2.7.0"
 # https://github.com/koalaman/shellcheck/releases/tag/v0.11.0
 shellcheck = "0.11.0"
-# https://github.com/mvdan/sh/releases/tag/v3.14.1
-shfmt = "3.14.1"
+# https://github.com/mvdan/sh/releases/tag/v3.15.0
+shfmt = "3.15.0"
 
 [tasks.lint]
 description = "Lint and fix"
