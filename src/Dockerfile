@@ -87,7 +87,7 @@ RUN sh /src/sbom.sh peakimages/sqlite "PeakImages SQLite" \
         "apk|tini-static|/sbin/tini" \
         "apk|busybox-static|/bin/busybox"
 
-FROM scratch AS final
+FROM scratch AS runtime
 
 ARG DISTRO
 ARG SQLITE_VERSION
