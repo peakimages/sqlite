@@ -12,6 +12,14 @@ permissions: {}
 
 cache-mode: none
 
+env:
+  # https://github.com/jdx/mise/releases/tag/v2026.12.0
+  MISE_VERSION: 2026.12.0
+  # https://github.com/tonistiigi/binfmt/releases/tag/deploy/v10.2.3-68
+  BINFMT_IMAGE: docker.io/tonistiigi/binfmt:qemu-v10.2.3-68@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+  # https://github.com/github/gh-actions-lock/releases/tag/v0.5.1
+  GH_ACTIONS_LOCK_VERSION: v0.5.1
+
 defaults:
   run:
     shell: bash
@@ -32,7 +40,7 @@ jobs:
       - name: Install the tools that mise.lock pins
         uses: jdx/mise-action@v5.4.0
         with:
-          version: 2026.12.0 # https://github.com/jdx/mise/releases/tag/v2026.12.0
+          version: ${{ env.MISE_VERSION }}
           cache: false
 
       - name: Lint the repository
@@ -41,9 +49,8 @@ jobs:
       - name: Verify the action lockfile
         env:
           GH_TOKEN: ${{ github.token }}
-        # https://github.com/github/gh-actions-lock/releases/tag/v0.5.1
         run: |
-          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh extension install github/gh-actions-lock --pin "$GH_ACTIONS_LOCK_VERSION"
           gh actions-lock --verify
 
   test:
@@ -103,7 +110,7 @@ jobs:
         if: ${{ matrix.qemu }}
         uses: docker/setup-qemu-action@v4.4.0
         with:
-          image: docker.io/tonistiigi/binfmt:qemu-v10.2.3-68@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 # https://github.com/tonistiigi/binfmt/releases/tag/deploy/v10.2.3-68
+          image: ${{ env.BINFMT_IMAGE }}
           cache-image: false
 
       - name: Load the image
@@ -112,7 +119,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.4.0
         with:
-          version: 2026.12.0 # https://github.com/jdx/mise/releases/tag/v2026.12.0
+          version: ${{ env.MISE_VERSION }}
           install: false
           cache: false
 
