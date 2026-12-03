@@ -161,6 +161,8 @@ select_releases() {
 check_unreleased() {
 	local count
 	[ -n "$releases" ] && [ -n "$earlier" ] || return 0
+	[ -z "$(upstream_lines | sed -n 2p)" ] || git diff --quiet "$earlier" HEAD -- "$UPSTREAM_FILE" \
+		|| die "$UPSTREAM_FILE changed since $earlier and would ship as $version, a release ships every line, set a new image version with scripts/release.sh"
 	count="$(git rev-list --no-merges "$earlier..HEAD" -- src ":(exclude)$PATCHES_DIR" | grep -cvxF -f <(git rev-list "$earlier..HEAD" -- "$UPSTREAM_FILE") || true)"
 	[ "$count" = 0 ] || die "$count commit(s) since $earlier change src/ outside $PATCHES_DIR/ and would ship as $version, release them first with scripts/release.sh"
 	count="$(git ls-tree --name-only HEAD "$CHANGE_DIRECTORY/" | grep -c '\.md$' || true)"
