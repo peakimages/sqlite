@@ -62,6 +62,7 @@ measure_manifests() {
 	local digest
 	if jq -e 'has("manifests")' "$2" > /dev/null; then
 		for digest in $(jq -r '.manifests[] | select(.platform.os != "unknown") | .digest' "$2"); do
+			[[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || die "an index names the digest '$digest', expected sha256: and 64 hexadecimal digits"
 			read_object manifests "$digest" > "$WORK_DIR/$1/$digest"
 			measure_manifests "$1" "$WORK_DIR/$1/$digest"
 		done
