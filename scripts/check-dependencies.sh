@@ -31,8 +31,8 @@ main() {
 }
 
 update_images() {
-	local name value link image tag digest repository track follows shape filter new_tag new_digest new_value new_link label
-	while read -r name value link; do
+	local name value link notes image tag digest repository track follows shape filter new_tag new_digest new_value new_link label see
+	while read -r name value link notes; do
 		[[ "$value" =~ ^(([a-z0-9][a-z0-9._/-]*):)?([A-Za-z0-9_][A-Za-z0-9_.-]*)@(sha256:[0-9a-f]{64})$ ]] \
 			|| die "$name is '$value', expected a tag and a digest such as alpine:3.24.4@sha256:…"
 		image="${BASH_REMATCH[2]}" tag="${BASH_REMATCH[3]}" digest="${BASH_REMATCH[4]}"
@@ -68,8 +68,11 @@ update_images() {
 		fi
 		if [ "$new_tag" = "$tag" ]; then
 			record patch "$label" "$tag@${digest:7:12}" "$tag@${new_digest:7:12}" "$label $tag to the digest of its rebuild, see its [tags]($new_link)"
-		else
+		elif [ "$notes" = - ]; then
 			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$label from $tag to $new_tag, see its [tags]($new_link)"
+		else
+			release_notes "$notes" "${tag%%[!0-9.]*}" "${new_tag%%[!0-9.]*}"
+			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$label from $tag to $new_tag, see $see"
 		fi
 	done < <(pins image)
 }
@@ -88,7 +91,7 @@ update_distro() {
 
 update_packages() {
 	local name value link new
-	while read -r name value link; do
+	while read -r name value link _; do
 		package_version
 		[ "$new" != "$value" ] || continue
 		replace "ARG $name=$value" "ARG $name=$new"
@@ -98,7 +101,7 @@ update_packages() {
 
 update_releases() {
 	local name value link repository tag latest new checksum old_sum asset new_sum label
-	while read -r name value link; do
+	while read -r name value link _; do
 		command -v gh > /dev/null || die "gh is not installed, src/Dockerfile pins $name from a GitHub release"
 		[[ "$link" =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/releases/tag/([A-Za-z0-9_.+-]+)$ ]] \
 			|| die "the link above $name is $link, expected https://github.com/<owner>/<repository>/releases/tag/<tag>"
@@ -163,20 +166,20 @@ pins() {
 	awk -v kind="$1" '
 		NR == 1 && kind == "image" && /^# syntax=docker\/dockerfile:[^@]+@sha256:/ {
 			tag = substr($0, index($0, ":") + 1)
-			print "syntax", substr($0, 10), "https://hub.docker.com/r/docker/dockerfile/tags?name=" substr(tag, 1, index(tag, "@") - 1)
+			print "syntax", substr($0, 10), "https://hub.docker.com/r/docker/dockerfile/tags?name=" substr(tag, 1, index(tag, "@") - 1), "-"
 		}
 		/^FROM / { exit }
 		/^# Set by / { skip = 1 }
 		/^$/ { skip = 0 }
-		/^# https:\/\/[^ ]+$/ { link = substr($0, 3); next }
+		/^# https:\/\/[^ ]+$/ { if (link == "") link = substr($0, 3); else notes = substr($0, 3); next }
 		/^ARG [A-Za-z0-9_]+=/ && link != "" && !skip {
 			type = ""
 			if (link ~ /^https:\/\/hub\.docker\.com\//) type = "image"
 			if (link ~ /^https:\/\/(pkgs\.alpinelinux\.org\/package|packages\.debian\.org)\//) type = "package"
 			if (link ~ /^https:\/\/github\.com\/[^\/]+\/[^\/]+\/releases\/tag\//) type = "release"
-			if (type == kind) print substr($0, 5, index($0, "=") - 5), substr($0, index($0, "=") + 1), link
+			if (type == kind) print substr($0, 5, index($0, "=") - 5), substr($0, index($0, "=") + 1), link, (notes == "" ? "-" : notes)
 		}
-		{ link = "" }
+		{ link = ""; notes = "" }
 	' "$DOCKERFILE"
 }
 
@@ -200,6 +203,24 @@ package_version() {
 
 raised_dependencies() {
 	[ ! -f "$PATCH_FILE" ] || awk '/^diff --git/ { exit } NF == 2 { sub(/@[^@]*$/, "", $2); print "`" $2 "`" }' "$PATCH_FILE"
+}
+
+release_notes() {
+	local prefix version links=""
+	[[ "$1" =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/releases/tag/[A-Za-z0-9_.+-]+$ && "$1" == *"$2" ]] \
+		|| die "the release notes above $name are $1, expected the GitHub release of version $2"
+	prefix="${1%"$2"}"
+	gh api "repos/${BASH_REMATCH[1]}/releases?per_page=100" --jq '.[] | select((.draft or .prerelease) | not) | .tag_name' > "$WORK_DIR/releases.txt" \
+		|| die "GitHub lists no releases of ${BASH_REMATCH[1]}, the release notes above $name"
+	replace "# $1" "# $prefix$3"
+	while read -r version; do
+		links+="${links:+, }[${prefix##*/}$version]($prefix$version)"
+	done < <({
+		sed -n "s|^${prefix##*/}||p" "$WORK_DIR/releases.txt"
+		echo "$3"
+	} | sort -Vu | awk -v from="$2" -v to="$3" '$0 == to { print; exit } on; $0 == from { on = 1 }')
+	see="its [release notes]($prefix$3)"
+	[[ "$links" != *", "* ]] || see="the release notes of ${links%, *} and ${links##*, }"
 }
 
 release_level() {
