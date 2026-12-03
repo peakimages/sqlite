@@ -240,7 +240,7 @@ next_version() {
 notes_url() { echo "https://sqlite.org/releaselog/${1//./_}.html"; }
 
 fetch() {
-	curl --proto '=https' --tlsv1.2 -sSf --retry 3 -o "$1" "$2"
+	curl --proto '=https' --proto-redir '=https' --tlsv1.2 -sSf --retry 3 -o "$1" "$2"
 }
 
 main

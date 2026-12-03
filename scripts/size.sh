@@ -186,7 +186,7 @@ read_object() {
 }
 
 fetch() {
-	curl --proto '=https' --tlsv1.2 -sSf --retry 3 --retry-all-errors -L "$@"
+	curl --proto '=https' --proto-redir '=https' --tlsv1.2 -sSf --retry 3 --retry-all-errors -L "$@"
 }
 
 format_size() {
