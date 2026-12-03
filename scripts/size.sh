@@ -51,11 +51,12 @@ read_layouts() {
 
 read_repository() {
 	local name="${2#docker.io/}" reference
-	layout=""
+	layout="" registry=registry-1.docker.io auth="auth.docker.io/token?service=registry.docker.io&"
+	[[ "$name" != ghcr.io/* ]] || name="${name#ghcr.io/}" registry=ghcr.io auth="ghcr.io/token?"
 	repository="${name%%[:@]*}"
 	reference="${name:${#repository}+1}"
-	[[ "$repository" == */* ]] || repository="library/$repository"
-	read_object manifests "${reference:-latest}" > "$WORK_DIR/$1/index.json" 2> /dev/null || die "$2 is not on Docker Hub or not public"
+	[ "$registry" = ghcr.io ] || [[ "$repository" == */* ]] || repository="library/$repository"
+	read_object manifests "${reference:-latest}" > "$WORK_DIR/$1/index.json" 2> /dev/null || die "$2 is not on ${registry#registry-1.} or not public"
 }
 
 measure_manifests() {
@@ -175,9 +176,9 @@ format_version() {
 read_object() {
 	local file
 	if [ -z "$layout" ]; then
-		fetch -H "Authorization: Bearer $(fetch "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repository:pull" | jq -r .token)" \
+		fetch -H "Authorization: Bearer $(fetch "https://${auth}scope=repository:$repository:pull" | jq -r .token)" \
 			-H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
-			"https://registry-1.docker.io/v2/$repository/$1/$2"
+			"https://$registry/v2/$repository/$1/$2"
 	else
 		file="$(find "$layout" -path "*/blobs/${2/://}" -print -quit)"
 		[ -n "$file" ] || die "$layout has no blob $2"

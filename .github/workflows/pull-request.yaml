@@ -116,7 +116,7 @@ jobs:
           IMAGE_NAME: pr-${{ github.event.pull_request.number }}
           OUTPUT_FILE: ${{ runner.temp }}/size.md
         run: |
-          scripts/size.sh "$RUNNER_TEMP/images" peakimages/sqlite:latest
+          scripts/size.sh "$RUNNER_TEMP/images" ghcr.io/peakimages/sqlite:latest
           cat "$OUTPUT_FILE" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment the size on the pull request
