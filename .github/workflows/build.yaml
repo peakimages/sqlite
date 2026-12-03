@@ -164,3 +164,45 @@ jobs:
     uses: $/.github/workflows/tests.yaml
     with:
       lines: ${{ needs.plan.outputs.lines }}
+
+  combine:
+    name: Combine images (${{ matrix.line.name }})
+    needs: [plan, tests]
+    permissions: {}
+    runs-on: ubuntu-26.04 # https://github.com/actions/runner-images
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        line: ${{ fromJSON(needs.plan.outputs.lines) }}
+    steps:
+      - name: Download the tested images
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: image-${{ matrix.line.name }}-*
+          path: ${{ runner.temp }}/images
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+        with:
+          version: ${{ env.BUILDX_VERSION }}
+          driver: docker
+          cache-binary: false
+
+      - name: Combine the images under one index
+        run: |
+          sources=()
+          for index in "$RUNNER_TEMP"/images/*/index.json; do
+            sources+=("oci-layout://${index%/index.json}@$(jq -r '.manifests[0].digest' "$index")")
+          done
+          labels="$(docker buildx imagetools inspect "${sources[0]}" --format '{{ json .Image.Config.Labels }}' \
+            | jq -r 'to_entries[] | "--annotation=index:\(.key)=\(.value)"')"
+          mapfile -t annotations <<< "$labels"
+          docker buildx imagetools create "${annotations[@]}" --tag "oci-layout://$RUNNER_TEMP/image" "${sources[@]}"
+
+      - name: Upload the image
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: image-${{ matrix.line.name }}
+          path: ${{ runner.temp }}/image
+          if-no-files-found: error
+          retention-days: 1

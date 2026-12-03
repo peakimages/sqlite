@@ -87,11 +87,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download the tested images
+      - name: Download the tested image
         uses: actions/download-artifact@v8.0.2
         with:
-          pattern: image-${{ matrix.release.name }}-*
-          path: ${{ runner.temp }}/images
+          name: image-${{ matrix.release.name }}
+          path: ${{ runner.temp }}/image
 
       - name: Log in to ghcr.io
         uses: docker/login-action@v4.8.0
@@ -113,20 +113,13 @@ jobs:
           driver: docker
           cache-binary: false
 
-      - name: Push the tested images
+      - name: Push the tested image
         env:
           TAG: ${{ matrix.release.tag }}
         run: |
-          sources=()
-          for index in "$RUNNER_TEMP"/images/*/index.json; do
-            sources+=("oci-layout://${index%/index.json}@$(jq -r '.manifests[0].digest' "$index")")
-          done
-          labels="$(docker buildx imagetools inspect "${sources[0]}" --format '{{ json .Image.Config.Labels }}' \
-            | jq -r 'to_entries[] | "--annotation=index:\(.key)=\(.value)"')"
-          mapfile -t annotations <<< "$labels"
-          for repository in ghcr.io/peakimages/sqlite docker.io/peakimages/sqlite; do
-            docker buildx imagetools create "${annotations[@]}" --tag "$repository:${TAG#v}" "${sources[@]}"
-          done
+          digest="$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/image/index.json")"
+          docker buildx imagetools create --prefer-index=false --tag "ghcr.io/peakimages/sqlite:${TAG#v}" --tag "docker.io/peakimages/sqlite:${TAG#v}" \
+            "oci-layout://$RUNNER_TEMP/image@$digest"
 
       - name: Create the GitHub release
         env:
