@@ -157,20 +157,17 @@ select_version() {
 }
 
 update_changelog() {
-	local upstream heading headings=''
+	local upstream heading=''
 	print_notes > "$WORK_DIR/notes.md"
 	if [ "$channel" = preview ]; then
 		cp "$WORK_DIR/notes.md" "$WORK_DIR/sections.md"
 	else
-		: > "$WORK_DIR/sections.md"
-		while read -r upstream; do
-			heading="## [v${upstream:+$upstream-v}$new_version] - $(date +%Y-%m-%d)"
-			{
-				printf '%s\n\n' "$heading"
-				cat "$WORK_DIR/notes.md"
-			} >> "$WORK_DIR/sections.md"
-			headings+="${headings:+, }$heading"
-		done < <(upstream_versions)
+		upstream="$(upstream_version)"
+		heading="## [v${upstream:+$upstream-v}$new_version] - $(date +%Y-%m-%d)"
+		{
+			printf '%s\n\n' "$heading"
+			cat "$WORK_DIR/notes.md"
+		} > "$WORK_DIR/sections.md"
 	fi
 	awk -v sections="$WORK_DIR/sections.md" '
 		/^## / { inside = 0 }
@@ -184,15 +181,11 @@ update_changelog() {
 		!inside
 	' CHANGELOG.md > "$WORK_DIR/CHANGELOG.md"
 	cp "$WORK_DIR/CHANGELOG.md" CHANGELOG.md
-	ok "CHANGELOG.md lists the changes under $BOLD${headings:-## [Unreleased]}$RESET"
+	ok "CHANGELOG.md lists the changes under $BOLD${heading:-## [Unreleased]}$RESET"
 }
 
-upstream_versions() {
-	if [ -z "$UPSTREAM" ]; then
-		echo
-		return
-	fi
-	jq -r --arg upstream "$UPSTREAM" '.[$upstream][].version' "$UPSTREAM_FILE"
+upstream_version() {
+	[ -z "$UPSTREAM" ] || jq -r --arg upstream "$UPSTREAM" '.[$upstream].latest.version' "$UPSTREAM_FILE"
 }
 
 print_notes() {
