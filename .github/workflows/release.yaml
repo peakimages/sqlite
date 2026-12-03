@@ -71,7 +71,7 @@ jobs:
     name: Publish release (${{ matrix.release.tag }})
     needs: [plan, build]
     permissions:
-      contents: write # create the GitHub release and its tag
+      contents: write # push the git tag and create the GitHub release
       packages: write # push the tested images to ghcr.io
     environment:
       name: release
@@ -150,14 +150,21 @@ jobs:
             docker buildx imagetools create --prefer-index=false "${tags[@]}" "ghcr.io/peakimages/sqlite:${target#v}"
           done
 
-      - name: Create the GitHub release
+      - name: Create the git tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.release.tag }}
+        run: git push --quiet origin "$GITHUB_SHA:refs/tags/$TAG"
+
+      - name: Create the GitHub release of the line latest
+        if: ${{ matrix.release.name == 'latest' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ matrix.release.tag }}
           IMAGE_VERSION: ${{ matrix.release.image }}
           LATEST: ${{ fromJSON(steps.plan.outputs.tags).latest == matrix.release.tag }}
         run: |
-          args=(--title "$TAG" --target "$GITHUB_SHA" --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST")
+          args=(--title "$TAG" --verify-tag --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST")
           heading="## [$TAG]"
           [[ "$IMAGE_VERSION" != *-* ]] || { args+=(--prerelease); heading="## [Unreleased]"; }
           awk -v heading="$heading" 'index($0, heading) == 1 { inside = 1; next } /^## / { inside = 0 } inside { sub(/^### /, "## "); print }' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
