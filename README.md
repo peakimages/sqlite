@@ -24,7 +24,7 @@ SQLite has no server and the database is just a file. Application images rarely 
 - ✅ Verified Source: Size, SHA3-256 and source id of the official amalgamation are checked before each compilation
 - ✅ Batteries Included: `FTS3`, `FTS4`, `FTS5`, `R*Tree`, `Geopoly`, `math`, `dbstat`, `dbpage`, `stmt` and `soundex` SQLite extensions
 - ✅ Modern Architecture: Native health checks, `tini` init, OCI labels, reproducible builds, provenance and SBOM attestations
-- ✅ Always Current: sqlite.org is checked every two hours and new SQLite releases become new images
+- ✅ Always Current: SQLite and every package and image the image pins are checked every two hours, new releases become new images
 - ✅ Multi-Architecture: Builds for `linux/amd64`, `linux/arm64`, `linux/arm/v7`, `linux/arm/v6`, `linux/riscv64`, `linux/ppc64le`, `linux/s390x` and `linux/386`
 - ✅ Tested: Every release is tested on all eight platforms before it is published
 
@@ -150,7 +150,7 @@ trivy image peakimages/sqlite:latest
 
 ## Releases
 
-Every SQLite release becomes a new version of the image. A check for new SQLite versions runs every two hours.
+Every SQLite release becomes a new version of the image, every newer package or image the image pins a patch version and a new major version of one a minor. A check for them runs every two hours.
 
 The image version follows semantic versioning independently of SQLite, a tag is `<SQLite version>-v<image version>`, such as `3.54.1-v0.3.0`. Every release is listed in [CHANGELOG.md](CHANGELOG.md).
 

@@ -59,7 +59,7 @@ jobs:
           ref: ${{ matrix.branch }}
           persist-credentials: false
 
-      - name: Check sqlite.org and open a pull request for a new SQLite release
+      - name: Check sqlite.org and open a pull request for a new SQLite release or newer dependencies
         env:
           GH_TOKEN: ${{ github.token }}
           LINE: ${{ matrix.line }}

@@ -79,7 +79,7 @@ Missing description and license on ghcr.io
 - A prerelease writes the files under `## [Unreleased]`, keeps them and adds its version to the files that have none
 - A stable release writes the files under `## [v3.54.1-v1.4.0] - <date>` and removes them
 - `scripts/undo-release.sh` brings the files back as they were
-- A new SQLite version needs no file, its pull request adds its section
+- A new SQLite version or a newer dependency needs no file, its pull request adds its section
 
 ## Backport a fix
 

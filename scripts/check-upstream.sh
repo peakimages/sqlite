@@ -6,6 +6,7 @@ LINE="${1#--pull-request}"
 LINE="${LINE:-latest}"
 VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+'
 VERSION_FILE=release.json
+CHANGE_DIRECTORY=.changes
 WORK_DIR="$(mktemp -d)"
 
 BOLD=$'\033[1m' BLUE=$'\033[34m' GREEN=$'\033[32m' RED=$'\033[31m' RESET=$'\033[0m'
@@ -31,8 +32,11 @@ main() {
 	write_upstream_json
 	verify_amalgamation
 	update_dockerfile
+	check_dependencies
+	check_unreleased
 	link_release_notes
 	write_notes
+	update_version
 	update_changelog
 	open_pull_request
 }
@@ -51,14 +55,17 @@ read_newest_release() {
 
 compare_with_pinned() {
 	current_version="$(jq -r --arg line "$LINE" '.sqlite[$line].version // empty' src/upstream.json)"
+	bump="none" update=""
 	if [ "$new_version" = "$current_version" ]; then
 		ok "SQLite $BOLD$current_version$RESET is pinned as $LINE and the newest release of it on sqlite.org"
-		exit 0
+		return
 	fi
 	info "sqlite.org lists SQLite $BOLD$new_version$RESET, ${current_version:-no version} is pinned as $LINE"
+	update="SQLite $new_version"
 }
 
 download_amalgamation() {
+	[ "$new_version" != "$current_version" ] || return 0
 	fetch "$WORK_DIR/sqlite.zip" "$url"
 	size="$(wc -c < "$WORK_DIR/sqlite.zip" | tr -d ' ')"
 	sha3="$(openssl dgst -sha3-256 -r "$WORK_DIR/sqlite.zip" | cut -d ' ' -f 1)"
@@ -69,6 +76,7 @@ download_amalgamation() {
 
 verify_release_notes() {
 	local sqlite3_c
+	[ "$new_version" != "$current_version" ] || return 0
 	fetch "$WORK_DIR/release.html" "https://sqlite.org/releaselog/${new_version//./_}.html"
 	sqlite3_c="$(unzip -p "$WORK_DIR/sqlite.zip" '*/sqlite3.c' | openssl dgst -sha3-256 -r | cut -d ' ' -f 1)"
 	grep -qxF "<li>SQLITE_SOURCE_ID: $source_id" "$WORK_DIR/release.html" || die "the release notes of SQLite $new_version list another source id than $source_id"
@@ -78,6 +86,7 @@ verify_release_notes() {
 
 verify_release_check_in() {
 	local check_in tag
+	[ "$new_version" != "$current_version" ] || return 0
 	check_in="${source_id##* }"
 	fetch "$WORK_DIR/manifest" "https://sqlite.org/src/raw/$check_in"
 	for tag in release "version-$new_version"; do
@@ -87,6 +96,7 @@ verify_release_check_in() {
 }
 
 write_upstream_json() {
+	[ "$new_version" != "$current_version" ] || return 0
 	jq --tab --arg line "$LINE" --arg version "$new_version" --arg url "$url" --argjson size "$size" --arg sha3_256 "$sha3" --arg source_id "$source_id" \
 		'.sqlite[$line] = {$version, $url, $size, $sha3_256, $source_id}' src/upstream.json > "$WORK_DIR/upstream.json"
 	cp "$WORK_DIR/upstream.json" src/upstream.json
@@ -94,6 +104,7 @@ write_upstream_json() {
 }
 
 verify_amalgamation() {
+	[ "$new_version" != "$current_version" ] || return 0
 	cp src/verify.sh "$WORK_DIR"
 	jq --arg line "$LINE" '.sqlite[$line]' src/upstream.json > "$WORK_DIR/sqlite.json"
 	SQLITE_VERSION="$new_version" sh "$WORK_DIR/verify.sh" > /dev/null
@@ -101,14 +112,43 @@ verify_amalgamation() {
 }
 
 update_dockerfile() {
+	[ "$new_version" != "$current_version" ] || return 0
 	[ "$LINE" = latest ] || return 0
 	sed -E "s|^ARG SQLITE_VERSION=.*|ARG SQLITE_VERSION=$new_version|" src/Dockerfile > "$WORK_DIR/Dockerfile"
 	cp "$WORK_DIR/Dockerfile" src/Dockerfile
 	ok "src/Dockerfile sets SQLITE_VERSION $BOLD$new_version$RESET"
 }
 
+check_dependencies() {
+	UPDATES_FILE="$WORK_DIR/updates.tsv" scripts/check-dependencies.sh
+	[ -s "$WORK_DIR/updates.tsv" ] || [ "$new_version" != "$current_version" ] || exit 0
+	[ -s "$WORK_DIR/updates.tsv" ] || return 0
+	dependencies="$(awk -F '\t' '!seen[$2]++ { names[++count] = $2 }
+		END { if (count > 3) print count " dependencies"; else for (i = 1; i <= count; i++) printf "%s%s", names[i], (i == count ? "\n" : (i == count - 1 ? " and " : ", ")) }' "$WORK_DIR/updates.tsv")"
+	bump="patch"
+	! grep -q '^minor' "$WORK_DIR/updates.tsv" || bump="minor"
+	update="${update:+$update with }$dependencies"
+}
+
+check_unreleased() {
+	local current count
+	current="$(git branch --show-current)"
+	image_version="$(jq -r .stable.image "$VERSION_FILE")"
+	new_image_version=
+	if [[ "$current" =~ ^(next|release/v[0-9]+\.[0-9]+)$ ]]; then
+		info "$current publishes prereleases only, the next one ships $update"
+	elif [ "$image_version" = 0.0.0 ]; then
+		info "$VERSION_FILE sets 0.0.0, the first release ships $update"
+	else
+		count="$(git ls-files "$CHANGE_DIRECTORY" | grep -c '\.md$' || true)"
+		[ "$count" = 0 ] || die "$count change file(s) in $CHANGE_DIRECTORY/ would ship with $update, release them first with scripts/release.sh"
+		new_image_version="$(next_version "$image_version" "$bump")"
+	fi
+}
+
 link_release_notes() {
 	local skipped release
+	[ "$new_version" != "$current_version" ] || return 0
 	skipped="$(printf '%s\n' "$releases" "$current_version" "$new_version" | sort -Vu | awk -v from="$current_version" -v to="$new_version" '$0 == to { done = 1 } on && !done; $0 == from { on = NF }')"
 	if [ -z "$skipped" ]; then
 		notes="its [release notes]($(notes_url "$new_version"))"
@@ -122,17 +162,25 @@ link_release_notes() {
 }
 
 write_notes() {
-	printf -- '### Changed\n\n- SQLite %sto v%s, see %s\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$WORK_DIR/notes.md"
+	{
+		printf '### Changed\n\n'
+		[ "$new_version" = "$current_version" ] || printf -- '- SQLite %sto v%s, see %s\n' "${current_version:+from v$current_version }" "$new_version" "$notes"
+		cut -f 3 "$WORK_DIR/updates.tsv" | sed 's/^/- /'
+	} > "$WORK_DIR/notes.md"
+}
+
+update_version() {
+	[ -n "$new_image_version" ] || return 0
+	[ "$new_image_version" != "$image_version" ] || return 0
+	jq --tab --arg version "$new_image_version" '.stable.image = $version' "$VERSION_FILE" > "$WORK_DIR/release.json"
+	cp "$WORK_DIR/release.json" "$VERSION_FILE"
+	ok "$VERSION_FILE sets the stable version $image_version → $BOLD$new_image_version$RESET"
 }
 
 update_changelog() {
-	local branch tag
-	branch="$(git branch --show-current)"
-	if [[ "$branch" =~ ^(next|release/v[0-9]+\.[0-9]+)$ ]]; then
-		info "$branch publishes prereleases only, the next one ships SQLite $new_version"
-		return
-	fi
-	tag="v$new_version-v$(jq -r .stable.image "$VERSION_FILE")"
+	local tag
+	[ -n "$new_image_version" ] || return 0
+	tag="v$new_version-v$new_image_version"
 	awk -v heading="## [$tag] - $(date +%Y-%m-%d)" -v notes="$WORK_DIR/notes.md" '
 		/^## \[v/ && !added {
 			print heading "\n"
@@ -143,12 +191,20 @@ update_changelog() {
 		1
 	' CHANGELOG.md > "$WORK_DIR/CHANGELOG.md"
 	cp "$WORK_DIR/CHANGELOG.md" CHANGELOG.md
-	ok "CHANGELOG.md lists SQLite $new_version under $BOLD## [$tag]$RESET"
+	ok "CHANGELOG.md lists $update under $BOLD## [$tag]$RESET"
 }
 
 open_pull_request() {
-	local title="feat(release): bump SQLite version to v$new_version" branch="feat/sqlite-v$new_version" base new_pr open_pr
-	cp "$WORK_DIR/notes.md" "$WORK_DIR/body.md"
+	local title branch base new_pr open_pr
+	if [ "$new_version" != "$current_version" ]; then
+		title="feat(release): bump SQLite version to v$new_version" branch="feat/sqlite-v$new_version"
+	else
+		title="build(image): bump $dependencies" branch="build/image-dependencies-$(sha256sum src/Dockerfile | cut -c 1-8)"
+	fi
+	{
+		cat "$WORK_DIR/notes.md"
+		[ -z "$new_image_version" ] || printf '\nThe merge publishes v%s-v%s.\n' "$new_version" "$new_image_version"
+	} > "$WORK_DIR/body.md"
 	base="$(git branch --show-current)"
 	[ "$base" = main ] || branch="$branch-${base//\//-}"
 	if [[ "$OPTION" != *--pull-request ]]; then
@@ -169,6 +225,16 @@ open_pull_request() {
 		[ "$open_pr" = "$new_pr" ] || gh pr close "$open_pr" --delete-branch --comment "Superseded by $new_pr"
 	done
 	ok "$BOLD$new_pr$RESET opens $title"
+}
+
+next_version() {
+	local major minor patch
+	IFS=. read -r major minor patch <<< "$1"
+	case "$2" in
+		none) echo "$1" ;;
+		patch) echo "$major.$minor.$((patch + 1))" ;;
+		minor) echo "$major.$((minor + 1)).0" ;;
+	esac
 }
 
 notes_url() { echo "https://sqlite.org/releaselog/${1//./_}.html"; }
