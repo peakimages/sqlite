@@ -2,9 +2,9 @@
 set -euo pipefail
 
 OPTION="$*"
-LINE="${1:-latest}"
+LINE="${1#--pull-request}"
+LINE="${LINE:-latest}"
 VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+'
-BODY_FILE="${BODY_FILE:-/dev/null}"
 VERSION_FILE=release.json
 WORK_DIR="$(mktemp -d)"
 
@@ -21,7 +21,8 @@ cd "$(dirname "$0")/.."
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 main() {
-	[[ "$OPTION" =~ ^(latest|v[0-9]+(\.[0-9]+)?)?$ ]] || die "'$OPTION' is not an option, expected a line such as v3.53, latest or none"
+	[[ "$OPTION" =~ ^((latest|v[0-9]+(\.[0-9]+)?)( --pull-request)?|--pull-request)?$ ]] \
+		|| die "'$OPTION' is not an option, expected a line such as v3.53 or latest, --pull-request or none"
 	read_newest_release
 	compare_with_pinned
 	download_amalgamation
@@ -33,6 +34,7 @@ main() {
 	link_release_notes
 	write_notes
 	update_changelog
+	open_pull_request
 }
 
 read_newest_release() {
@@ -121,7 +123,6 @@ link_release_notes() {
 
 write_notes() {
 	printf -- '### Changed\n\n- SQLite %sto v%s, see %s\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$WORK_DIR/notes.md"
-	printf -- '## Changes\n\n- Bump SQLite version %sto v%s, see %s\n' "${current_version:+from v$current_version }" "$new_version" "$notes" > "$BODY_FILE"
 }
 
 update_changelog() {
@@ -143,6 +144,31 @@ update_changelog() {
 	' CHANGELOG.md > "$WORK_DIR/CHANGELOG.md"
 	cp "$WORK_DIR/CHANGELOG.md" CHANGELOG.md
 	ok "CHANGELOG.md lists SQLite $new_version under $BOLD## [$tag]$RESET"
+}
+
+open_pull_request() {
+	local title="feat(release): bump SQLite version to v$new_version" branch="feat/sqlite-v$new_version" base new_pr open_pr
+	cp "$WORK_DIR/notes.md" "$WORK_DIR/body.md"
+	base="$(git branch --show-current)"
+	[ "$base" = main ] || branch="$branch-${base//\//-}"
+	if [[ "$OPTION" != *--pull-request ]]; then
+		info "--pull-request opens $title from $branch"
+		return
+	fi
+	if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
+		info "$branch exists on origin already, its pull request is open or the branch was kept"
+		return
+	fi
+	printf '\n> [!IMPORTANT]\n> Squash merge this PR to keep the commit history clean.\n' >> "$WORK_DIR/body.md"
+	gh auth setup-git
+	git switch --quiet --create "$branch"
+	git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --all --quiet --message "$title"
+	git push --quiet --set-upstream origin "$branch"
+	new_pr="$(gh pr create --base "$base" --head "$branch" --title "$title" --label bot/upstream --body-file "$WORK_DIR/body.md")"
+	for open_pr in $(gh pr list --label bot/upstream --base "$base" --json url --jq '.[].url'); do
+		[ "$open_pr" = "$new_pr" ] || gh pr close "$open_pr" --delete-branch --comment "Superseded by $new_pr"
+	done
+	ok "$BOLD$new_pr$RESET opens $title"
 }
 
 notes_url() { echo "https://sqlite.org/releaselog/${1//./_}.html"; }
