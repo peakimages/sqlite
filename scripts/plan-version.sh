@@ -4,6 +4,7 @@ set -euo pipefail
 OPTION="$*"
 BRANCH="${BRANCH:-}"
 PULL_REQUEST="${PULL_REQUEST:-}"
+RELEASES="${RELEASES:-}"
 VERSION_FILE=release.json
 ARTIFACT=image
 UPSTREAM_FILE=src/upstream.json
@@ -79,8 +80,8 @@ fetch_origin() {
 print_tags() {
 	local released
 	[ "$OPTION" = --tags ] || return 0
-	released="$(release_tags --points-at HEAD)"
-	moved_tags "$(grep -vxF -f <(echo "$released") <<< "$tags" || true)" "$tags" \
+	released="$(jq -r '.[].tag' <<< "$RELEASES")" && [ -n "$released" ] || die "RELEASES is '$RELEASES', expected the releases --release prints"
+	moved_tags "$(grep -vxF -f <(echo "$released") <<< "$tags" || true)" "$(printf '%s\n' "$tags" "$released" | sort -uV)" \
 		| jq -Rnc '[inputs | split(" ") | {(.[0]): .[1]}] | add // {}'
 	exit 0
 }
