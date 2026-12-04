@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v3.54.1-v0.4.0] - 2026-12-04
+
+### Security
+
+- Patched BusyBox from 1.37.0-r31 to 1.38.0-r9 for [CVE-2026-140044](https://www.cve.org/CVERecord?id=CVE-2026-140044)
+
+### Changed
+
+- Alpine from the 3.24 line to the 3.25 line with its packages, see its [release notes](https://alpinelinux.org/posts/alpine-3.25.0-released/)
+- Build stage from the official alpine image to the builder variant of [peakimages/alpine](https://github.com/peakimages/alpine)
+
+### Fixed
+
+- Rebuilds giving another image once Alpine updated the compiler or another package of the build stage, every package the build stage installs is now pinned
+- Rebuilds of an older commit giving a different image digest per platform once BuildKit or the Dockerfile frontend released a new version, every commit now pins the exact versions of buildx, BuildKit, the Dockerfile frontend and the SBOM generator it builds with
+
+### Refactored
+
+- Renamed the build argument `GIT_SHA` to `REVISION`
+
 ## [v3.54.1-v0.3.0] - 2026-11-12
 
 ### Security
