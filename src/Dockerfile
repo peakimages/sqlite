@@ -12,6 +12,30 @@ ARG DISTRO=alpine-3.25
 ARG TINI_VERSION=0.19.0-r3
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/busybox-static
 ARG BUSYBOX_VERSION=1.38.0-r9
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/build-base
+ARG BUILD_BASE_VERSION=0.5-r4
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/binutils
+ARG BINUTILS_VERSION=2.45.1-r1
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/file
+ARG FILE_VERSION=5.48-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/fortify-headers
+ARG FORTIFY_HEADERS_VERSION=3.0.2-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/g++
+ARG GXX_VERSION=15.2.0-r9
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/gcc
+ARG GCC_VERSION=15.2.0-r9
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/make
+ARG MAKE_VERSION=4.4.1-r4
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/musl-dev
+ARG MUSL_DEV_VERSION=1.2.6-r7
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/patch
+ARG PATCH_VERSION=2.8.1-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/curl
+ARG CURL_VERSION=8.23.0-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/jq
+ARG JQ_VERSION=1.8.2-r0
+# https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/openssl
+ARG OPENSSL_VERSION=3.5.10-r0
 
 # Set by the build workflow
 ARG IMAGE_VERSION
@@ -24,10 +48,23 @@ FROM ${BASE_IMAGE} AS build
 ARG SQLITE_VERSION
 ARG TINI_VERSION
 ARG BUSYBOX_VERSION
+ARG BUILD_BASE_VERSION
+ARG BINUTILS_VERSION
+ARG FILE_VERSION
+ARG FORTIFY_HEADERS_VERSION
+ARG GXX_VERSION
+ARG GCC_VERSION
+ARG MAKE_VERSION
+ARG MUSL_DEV_VERSION
+ARG PATCH_VERSION
+ARG CURL_VERSION
+ARG JQ_VERSION
+ARG OPENSSL_VERSION
 
-# curl, jq and openssl are only used during the build stage, so they are not pinned to a specific version
-# hadolint ignore=DL3018
-RUN apk add --no-cache build-base curl jq openssl tini-static=${TINI_VERSION} busybox-static=${BUSYBOX_VERSION}
+RUN apk add --no-cache build-base=${BUILD_BASE_VERSION} binutils=${BINUTILS_VERSION} file=${FILE_VERSION} \
+        fortify-headers=${FORTIFY_HEADERS_VERSION} g++=${GXX_VERSION} gcc=${GCC_VERSION} make=${MAKE_VERSION} \
+        musl-dev=${MUSL_DEV_VERSION} patch=${PATCH_VERSION} curl=${CURL_VERSION} jq=${JQ_VERSION} \
+        openssl=${OPENSSL_VERSION} tini-static=${TINI_VERSION} busybox-static=${BUSYBOX_VERSION}
 
 WORKDIR /src
 COPY --chmod=0644 upstream.json verify.sh ./
