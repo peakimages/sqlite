@@ -22,6 +22,7 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 main() {
 	[ -z "$OPTION" ] || die "'$OPTION' is not an option, expected none"
 	: > "$WORK_DIR/updates.tsv"
+	base_label="" moved=""
 	update_images
 	update_distro
 	update_packages
@@ -57,6 +58,7 @@ update_images() {
 		[[ "$new_digest" =~ ^sha256:[0-9a-f]{64}$ ]] || die "Docker Hub lists no digest of $repository:$new_tag, src/Dockerfile pins it as $name"
 		[ "$new_tag@$new_digest" != "$tag@$digest" ] || continue
 		new_value="${image:+$image:}$new_tag@$new_digest" new_link="$link" label="${repository#library/} image"
+		[ "$name" != BASE_IMAGE ] || base_label="$label"
 		[ -n "$follows" ] || new_link="${link%%\?*}?name=$new_tag"
 		if [ "$name" = syntax ]; then
 			replace "# syntax=$value" "# syntax=$new_value"
@@ -78,15 +80,20 @@ update_images() {
 }
 
 update_distro() {
-	local distro branch
+	local distro version branch notes
 	distro="$(arg DISTRO)"
-	[[ "$distro" == alpine-* && "$(arg BASE_IMAGE)" =~ :([0-9]+\.[0-9]+)\.[0-9] ]] || return 0
-	branch="${BASH_REMATCH[1]}"
+	[[ "$distro" == alpine-* && "$(arg BASE_IMAGE)" =~ :(([0-9]+\.[0-9]+)\.[0-9]+) ]] || return 0
+	version="${BASH_REMATCH[1]}" branch="${BASH_REMATCH[2]}"
 	[ "$distro" != "alpine-$branch" ] || return 0
 	replace "ARG DISTRO=$distro" "ARG DISTRO=alpine-$branch"
 	sed -E "1,/^FROM /s|^(# https://pkgs\.alpinelinux\.org/package/)v[0-9]+\.[0-9]+/|\1v$branch/|" "$DOCKERFILE" > "$WORK_DIR/Dockerfile"
 	cp "$WORK_DIR/Dockerfile" "$DOCKERFILE"
-	record minor "Alpine branch" "v${distro#alpine-}" "v$branch" "Alpine branch of the packages from v${distro#alpine-} to v$branch, the branch of the base image"
+	notes="$(fetch https://alpinelinux.org/releases.json | jq -r --arg version "$version" '[.release_branches[].releases[]? | select(.version == $version) | .notes // empty] | first // ""
+		| "https://alpinelinux.org/" + if . == "" then "releases/" else (rtrimstr(".md") | ascii_downcase) + "/" end')" || die "could not read the release notes of Alpine $version"
+	awk -F '\t' -v label="$base_label" '$2 != label' "$WORK_DIR/updates.tsv" > "$WORK_DIR/updates.tmp"
+	mv "$WORK_DIR/updates.tmp" "$WORK_DIR/updates.tsv"
+	moved="$branch"
+	record minor "Alpine $branch" "${distro#alpine-}" "$branch" "Alpine from the ${distro#alpine-} line to the $branch line with its packages, see its [release notes]($notes)"
 }
 
 update_packages() {
@@ -95,6 +102,10 @@ update_packages() {
 		package_version
 		[ "$new" != "$value" ] || continue
 		replace "ARG $name=$value" "ARG $name=$new"
+		if [ -n "$moved" ]; then
+			ok "src/Dockerfile pins ${link##*/} $value → $BOLD$new$RESET of Alpine $moved"
+			continue
+		fi
 		record patch "${link##*/}" "$value" "$new" "${link##*/} from $value to $new, see its [package]($link)"
 	done < <(pins package)
 }
