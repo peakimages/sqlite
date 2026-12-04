@@ -32,7 +32,7 @@ main() {
 }
 
 update_images() {
-	local name value link notes image tag digest repository track follows shape filter new_tag new_digest new_value new_link label see
+	local name value link notes image tag digest repository track follows shape filter new_tag new_digest new_value new_link label what see
 	while read -r name value link notes; do
 		[[ "$value" =~ ^(([a-z0-9][a-z0-9._/-]*):)?([A-Za-z0-9_][A-Za-z0-9_.-]*)@(sha256:[0-9a-f]{64})$ ]] \
 			|| die "$name is '$value', expected a tag and a digest such as alpine:3.24.4@sha256:…"
@@ -63,18 +63,22 @@ update_images() {
 		if [ "$name" = syntax ]; then
 			replace "# syntax=$value" "# syntax=$new_value"
 			replace "# https://github.com/moby/buildkit/releases/tag/dockerfile%2F$tag" "# https://github.com/moby/buildkit/releases/tag/dockerfile%2F$new_tag"
-			label="Dockerfile frontend"
+			label="Dockerfile frontend" what="Dockerfile frontend"
+			notes="https://github.com/moby/buildkit/releases/tag/dockerfile%2F$new_tag"
 		else
+			what="\`${repository#library/}\` image of the $(stages "$name")"
 			replace "ARG $name=$value" "ARG $name=$new_value"
 			replace "# $link" "# $new_link"
 		fi
 		if [ "$new_tag" = "$tag" ]; then
-			record patch "$label" "$tag@${digest:7:12}" "$tag@${new_digest:7:12}" "$label $tag to the digest of its rebuild, see its [tags]($new_link)"
+			record patch "$label" "$tag@${digest:7:12}" "$tag@${new_digest:7:12}" "$what $tag to the digest of its rebuild"
+		elif [ "$name" = syntax ]; then
+			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$what from $tag to $new_tag, see its [release notes]($notes)"
 		elif [ "$notes" = - ]; then
-			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$label from $tag to $new_tag, see its [tags]($new_link)"
+			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$what from $tag to $new_tag"
 		else
 			release_notes "$notes" "${tag%%[!0-9.]*}" "${new_tag%%[!0-9.]*}"
-			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$label from $tag to $new_tag, see $see"
+			record "$(release_level "$tag" "$new_tag")" "$label" "$tag" "$new_tag" "$what from $tag to $new_tag, see $see"
 		fi
 	done < <(pins image)
 }
@@ -232,6 +236,11 @@ release_notes() {
 	} | sort -Vu | awk -v from="$2" -v to="$3" '$0 == to { print; exit } on; $0 == from { on = 1 }')
 	see="its [release notes]($prefix$3)"
 	[[ "$links" != *", "* ]] || see="the release notes of ${links%, *} and ${links##*, }"
+}
+
+stages() {
+	awk -v arg="\${$1}" '/^FROM / && index($0, arg) { print "`" $NF "`" }' "$DOCKERFILE" \
+		| awk '{ names[++count] = $0 } END { for (i = 1; i <= count; i++) printf "%s%s", names[i], (i == count ? (count > 1 ? " stages" : " stage") : (i == count - 1 ? " and " : ", ")) }'
 }
 
 release_level() {
