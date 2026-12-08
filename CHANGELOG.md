@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v3.55.0-v0.4.0] - 2026-12-08
+
+### Changed
+
+- SQLite from v3.54.1 to v3.55.0, see its [release notes](https://sqlite.org/releaselog/3_55_0.html)
+
 ## [v3.54.1-v0.4.0] - 2026-12-04
 
 ### Security
