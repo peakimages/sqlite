@@ -2,7 +2,7 @@
 # https://github.com/moby/buildkit/releases/tag/dockerfile%2F1.29.0
 
 # Set by scripts/check-upstream.sh
-ARG SQLITE_VERSION=3.54.1
+ARG SQLITE_VERSION=3.55.0
 
 # Dependencies
 # https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.0-builder-v0.2.0
