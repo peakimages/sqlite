@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v3.55.0-v0.4.1] - 2026-12-12
+
+### Changed
+
+- `peakimages/alpine` image of the `build` stage from 3.25.0-builder-v0.2.0 to 3.25.0-builder-v0.2.1
+
 ## [v3.55.0-v0.4.0] - 2026-12-08
 
 ### Changed
