@@ -162,6 +162,7 @@ The pull request workflow builds every pull request and publishes the image of t
 - Pull requests from forks and Dependabot are built, not published
 - A push to a pull request from `main`, `next`, a release branch or a patch branch that changes `release.json` or `src/upstream.json` is not built, the release workflow builds it
 - ghcr.io only, no git tag and no GitHub release, the clean manifests workflow keeps the image while the pull request is open
+- The check upstream workflow keeps one pull request for each new SQLite version and one for newer dependencies alone, and force pushes each onto the newest state of its base and of the dependencies until it is merged. A pull request with a commit of someone else is left as it is, a closed one stays closed until the update changes. A new pull request supersedes the open ones of the bot, it closes them and deletes their branches
 
 ## Tags
 

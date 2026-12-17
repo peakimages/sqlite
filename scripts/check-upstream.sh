@@ -195,37 +195,74 @@ update_changelog() {
 }
 
 open_pull_request() {
-	local title branch base new_pr open_pr
+	local title branch base
 	if [ "$new_version" != "$current_version" ]; then
 		title="feat(release): bump SQLite version to v$new_version" branch="feat/sqlite-v$new_version"
 	else
-		title="build(image): bump $dependencies" branch="build/image-dependencies-$(sha256sum src/Dockerfile | cut -c 1-8)"
+		title="build(image): bump $dependencies" branch="build/update-image-dependencies"
 	fi
 	{
 		cat "$WORK_DIR/notes.md"
 		[ -z "$new_image_version" ] || printf '\nThe merge publishes v%s-v%s.\n' "$new_version" "$new_image_version"
+		printf '\n> [!IMPORTANT]\n> Squash merge this PR to keep the commit history clean.\n'
 	} > "$WORK_DIR/body.md"
 	base="$(git branch --show-current)"
 	[ "$base" = main ] || branch="$branch-${base//\//-}"
 	if [[ "$OPTION" != *--pull-request ]]; then
-		info "--pull-request opens $title from $branch"
+		info "--pull-request opens $title from $branch, or updates its pull request"
 		return
 	fi
-	if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then
-		info "$branch exists on origin already, its pull request is open or the branch was kept"
-		return
-	fi
-	printf '\n> [!IMPORTANT]\n> Squash merge this PR to keep the commit history clean.\n' >> "$WORK_DIR/body.md"
 	gh auth setup-git
 	git switch --quiet --create "$branch"
 	git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --all --quiet --message "$title"
-	git push --quiet --set-upstream origin "$branch"
-	new_pr="$(gh pr create --base "$base" --head "$branch" --title "$title" --label bot/upstream --body-file "$WORK_DIR/body.md")"
-	for open_pr in $(gh pr list --label bot/upstream --base "$base" --json url --jq '.[].url'); do
-		[ "$open_pr" = "$new_pr" ] || gh pr close "$open_pr" --delete-branch --comment "Superseded by $new_pr"
-	done
-	ok "$BOLD$new_pr$RESET opens $title"
+	push_pull_request
 }
+
+# Every update has one branch, the bot force pushes it onto the newest state of its base and of the dependencies until its
+# pull request is merged. A pull request with a commit of someone else is left as it is, a closed one stays closed until
+# the update changes
+push_pull_request() {
+	local tip pr=""
+	if git fetch --quiet --no-tags --depth=1 origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2> /dev/null; then
+		tip="$(git rev-parse "origin/$branch")"
+		pr="$(gh pr list --head "$branch" --base "$base" --state open --json url --jq '.[0].url // empty')"
+		if same_update "$tip"; then
+			ok "$branch has $title on the newest $base already${pr:+, $pr is open}"
+			return
+		fi
+		if [ -n "$pr" ] && [ "$(gh pr view "$pr" --json commits --jq '.commits | length')" != 1 ]; then
+			info "$pr has a commit of someone else, it is left as it is"
+			return
+		fi
+		git push --quiet --force-with-lease="refs/heads/$branch:$tip" origin "$branch"
+	else
+		git push --quiet --set-upstream origin "$branch"
+	fi
+	if [ -n "$pr" ]; then
+		gh pr edit "$pr" --title "$title" --body-file "$WORK_DIR/body.md" > /dev/null
+		ok "$BOLD$pr$RESET has $title on the newest $base now"
+	else
+		pr="$(gh pr create --base "$base" --head "$branch" --title "$title" --label bot/upstream --body-file "$WORK_DIR/body.md")"
+		ok "$BOLD$pr$RESET opens $title"
+	fi
+	close_superseded "$pr"
+}
+
+# The update includes the changes of every other open pull request of the bot, a closed pull request can restore its branch
+close_superseded() {
+	local open_pr
+	for open_pr in $(gh pr list --label bot/upstream --base "$base" --json url --jq '.[].url'); do
+		[ "$open_pr" = "$1" ] || gh pr close "$open_pr" --delete-branch --comment "Superseded by $1"
+	done
+}
+
+# The date of the CHANGELOG.md heading changes every day, the update does not
+same_update() {
+	git diff --quiet "$1" HEAD -- . ':(exclude)CHANGELOG.md' \
+		&& [ "$(git show "$1:CHANGELOG.md" | undated)" = "$(undated < CHANGELOG.md)" ]
+}
+
+undated() { sed -E 's/^(## \[v[^]]+\]) - [0-9]{4}-[0-9]{2}-[0-9]{2}$/\1/'; }
 
 next_version() {
 	local major minor patch
