@@ -5,13 +5,13 @@
 ARG SQLITE_VERSION=3.55.0
 
 # Dependencies
-# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.0-builder-v0.2.0
-ARG BASE_IMAGE=peakimages/alpine:3.25.0-builder-v0.2.0@sha256:d73c5bfb7b3bb31304edf2e9bda3a3def7528bc624df2bfa64f245d168ff93d2
+# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.0-builder-v0.2.2
+ARG BASE_IMAGE=peakimages/alpine:3.25.0-builder-v0.2.2@sha256:905f305220633c0b36075e245df12bb101cd44579e6bc7ed72e8e32a9c2a6515
 ARG DISTRO=alpine-3.25
 # https://pkgs.alpinelinux.org/package/v3.25/community/x86_64/tini-static
 ARG TINI_VERSION=0.19.0-r3
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/busybox-static
-ARG BUSYBOX_VERSION=1.38.0-r9
+ARG BUSYBOX_VERSION=1.38.0-r13
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/build-base
 ARG BUILD_BASE_VERSION=0.5-r4
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/binutils
@@ -31,7 +31,7 @@ ARG MUSL_DEV_VERSION=1.2.6-r7
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/patch
 ARG PATCH_VERSION=2.8.1-r0
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/curl
-ARG CURL_VERSION=8.23.0-r0
+ARG CURL_VERSION=8.24.0-r0
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/jq
 ARG JQ_VERSION=1.8.2-r0
 # https://pkgs.alpinelinux.org/package/v3.25/main/x86_64/openssl
