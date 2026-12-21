@@ -5,8 +5,8 @@
 ARG SQLITE_VERSION=3.55.0
 
 # Dependencies
-# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.1-builder-v0.2.3
-ARG BASE_IMAGE=peakimages/alpine:3.25.1-builder-v0.2.3@sha256:dbd1f29d00255b39bbdf54d7ac9721b98f05ee3862c66993e111af8ce246328a
+# https://hub.docker.com/r/peakimages/alpine/tags?name=3.25.1-builder-v0.2.4
+ARG BASE_IMAGE=peakimages/alpine:3.25.1-builder-v0.2.4@sha256:a38a6ed02f915afad79c6a037632fcb31c00c9ea796d81f8eee0090de37b6675
 ARG DISTRO=alpine-3.25
 # https://pkgs.alpinelinux.org/package/v3.25/community/x86_64/tini-static
 ARG TINI_VERSION=0.19.0-r3
